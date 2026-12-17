@@ -1391,6 +1391,14 @@ const LOCALE_CATALOG = [
     "version": "1.0.0"
   },
   {
+    "code": "hi",
+    "bcp47": "hi-IN",
+    "nativeName": "हिन्दी",
+    "englishName": "Hindi",
+    "dir": "ltr",
+    "version": "1.0.0"
+  },
+  {
     "code": "id",
     "bcp47": "id-ID",
     "nativeName": "Bahasa Indonesia",
