@@ -1439,6 +1439,14 @@ const LOCALE_CATALOG = [
     "version": "1.0.0"
   },
   {
+    "code": "uk",
+    "bcp47": "uk-UA",
+    "nativeName": "Українська",
+    "englishName": "Ukrainian",
+    "dir": "ltr",
+    "version": "1.0.0"
+  },
+  {
     "code": "zh-Hans",
     "bcp47": "zh-CN",
     "nativeName": "简体中文",
