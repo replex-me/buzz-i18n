@@ -1511,6 +1511,14 @@ const LOCALE_CATALOG = [
     "version": "1.0.0"
   },
   {
+    "code": "sv",
+    "bcp47": "sv-SE",
+    "nativeName": "Svenska",
+    "englishName": "Swedish",
+    "dir": "ltr",
+    "version": "1.0.0"
+  },
+  {
     "code": "ta",
     "bcp47": "ta-IN",
     "nativeName": "தமிழ்",
