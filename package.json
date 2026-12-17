@@ -1,6 +1,6 @@
 {
   "name": "buzz-i18n",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Multilingual UI localization plugin for Buzz Desktop (BCP 47 / CLDR / RTL)",
   "type": "module",
   "license": "Apache-2.0",
