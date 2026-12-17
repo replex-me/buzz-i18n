@@ -1375,6 +1375,14 @@ const LOCALE_CATALOG = [
     "version": "1.0.0"
   },
   {
+    "code": "fil",
+    "bcp47": "fil-PH",
+    "nativeName": "Filipino",
+    "englishName": "Filipino",
+    "dir": "ltr",
+    "version": "1.0.0"
+  },
+  {
     "code": "fr",
     "bcp47": "fr-FR",
     "nativeName": "Français",
