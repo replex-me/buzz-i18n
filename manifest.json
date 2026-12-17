@@ -1,0 +1,11 @@
+{
+  "id": "replex.buzz-i18n",
+  "name": "Buzz Languages",
+  "apiVersion": 1,
+  "minBuzzVersion": "1.0.0",
+  "description": "Multilingual UI localization for Buzz (starting with Korean, built on BCP 47 / Intl standards for global community languages).",
+  "discovery": {
+    "category": "productivity",
+    "tags": ["i18n", "localization", "language", "korean", "translation"]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "buzz-i18n",
+  "version": "0.3.1",
+  "description": "Multilingual UI localization plugin for Buzz Desktop (BCP 47 / CLDR / RTL)",
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "lint": "node scripts/lint-locales.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/translator.test.mjs",
+    "check": "npm run lint && npm run build && npm test"
+  }
+}
