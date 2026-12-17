@@ -1479,6 +1479,14 @@ const LOCALE_CATALOG = [
     "version": "1.0.0"
   },
   {
+    "code": "nb",
+    "bcp47": "nb-NO",
+    "nativeName": "Norsk Bokmål",
+    "englishName": "Norwegian Bokmål",
+    "dir": "ltr",
+    "version": "1.0.0"
+  },
+  {
     "code": "nl",
     "bcp47": "nl-NL",
     "nativeName": "Nederlands",
