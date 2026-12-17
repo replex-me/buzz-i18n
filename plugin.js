@@ -1373,6 +1373,14 @@ const LOCALE_CATALOG = [
     "englishName": "Simplified Chinese",
     "dir": "ltr",
     "version": "1.0.0"
+  },
+  {
+    "code": "zh-Hant",
+    "bcp47": "zh-TW",
+    "nativeName": "繁體中文",
+    "englishName": "Traditional Chinese",
+    "dir": "ltr",
+    "version": "1.0.0"
   }
 ];
 
