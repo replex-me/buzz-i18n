@@ -253,3 +253,31 @@ test("Built plugin.js & manifest.json & buzz-listing.yaml pass full SPEC.md stat
   }
   assert.match(pluginJs, /export\s*\{\s*inject,\s*apply\s*\}/);
 });
+
+test("All 37 worldwide locale packs have 100% key parity (7,646 keys), valid patterns, and RTL Bidi support", () => {
+  const localesDir = path.join(ROOT, "src/locales");
+  const files = fs.readdirSync(localesDir).filter((f) => f.endsWith(".json")).sort();
+  assert.equal(files.length, 37, `Expected 37 locale packs, got ${files.length}`);
+
+  const canonicalCount = Object.keys(koPack.exact).length;
+  const rtlCodes = new Set(["ar", "he", "fa", "ur"]);
+
+  for (const file of files) {
+    const pack = JSON.parse(fs.readFileSync(path.join(localesDir, file), "utf8"));
+    assert.equal(
+      Object.keys(pack.exact).length,
+      canonicalCount,
+      `${file} key parity mismatch (${Object.keys(pack.exact).length} vs ${canonicalCount})`,
+    );
+    assert.equal(pack.patterns.length, 86, `${file} pattern count mismatch`);
+    const compiled = compileLocalePack(pack);
+    assert.ok(translateText("Settings", compiled), `${file} failed to translate 'Settings'`);
+    assert.ok(translateText("Direct messages", compiled), `${file} failed to translate 'Direct messages'`);
+    assert.ok(translateText("3 replies", compiled), `${file} failed to translate '3 replies'`);
+    if (rtlCodes.has(pack.meta.code)) {
+      assert.equal(pack.meta.dir, "rtl", `${file} must have dir=rtl`);
+      const rtlMsg = translateText("Message #general", compiled);
+      assert.ok(rtlMsg && rtlMsg.includes("\u2068#general\u2069"), `${file} must apply RTL Bidi isolation`);
+    }
+  }
+});

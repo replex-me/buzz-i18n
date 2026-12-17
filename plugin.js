@@ -1508,7 +1508,7 @@ const LOCALE_CATALOG = [
     "nativeName": "한국어",
     "englishName": "Korean",
     "dir": "ltr",
-    "version": "0.4.0"
+    "version": "1.0.0"
   },
   {
     "code": "ms",
@@ -9299,7 +9299,7 @@ const SOURCE_KEYS = [
 
 const INLINE_LOCALES = [
 {
-"meta": {"code":"ko","bcp47":"ko-KR","nativeName":"한국어","englishName":"Korean","dir":"ltr","version":"0.4.0"},
+"meta": {"code":"ko","bcp47":"ko-KR","nativeName":"한국어","englishName":"Korean","dir":"ltr","version":"1.0.0"},
 "ui": {
   "heading": "Buzz Languages (다국어)",
   "subtitle": "Buzz 앱 UI만 실시간으로 번역하며, 채팅 메시지 본문·사용자명·채널명·코드는 절대 변경하지 않습니다.",
