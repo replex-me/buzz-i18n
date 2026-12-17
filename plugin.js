@@ -1351,6 +1351,14 @@ function createPlugin(localeCatalog, inlinePacks, sourceKeys = null) {
 
 const LOCALE_CATALOG = [
   {
+    "code": "es",
+    "bcp47": "es-ES",
+    "nativeName": "Español",
+    "englishName": "Spanish",
+    "dir": "ltr",
+    "version": "1.0.0"
+  },
+  {
     "code": "ja",
     "bcp47": "ja-JP",
     "nativeName": "日本語",
