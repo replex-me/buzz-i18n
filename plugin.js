@@ -1375,6 +1375,14 @@ const LOCALE_CATALOG = [
     "version": "1.0.0"
   },
   {
+    "code": "es-419",
+    "bcp47": "es-419",
+    "nativeName": "Español (Latinoamérica)",
+    "englishName": "Spanish (Latin America)",
+    "dir": "ltr",
+    "version": "1.0.0"
+  },
+  {
     "code": "es",
     "bcp47": "es-ES",
     "nativeName": "Español",
