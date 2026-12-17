@@ -1487,6 +1487,14 @@ const LOCALE_CATALOG = [
     "version": "1.0.0"
   },
   {
+    "code": "ta",
+    "bcp47": "ta-IN",
+    "nativeName": "தமிழ்",
+    "englishName": "Tamil",
+    "dir": "ltr",
+    "version": "1.0.0"
+  },
+  {
     "code": "th",
     "bcp47": "th-TH",
     "nativeName": "ไทย",
