@@ -1463,6 +1463,14 @@ const LOCALE_CATALOG = [
     "version": "1.0.0"
   },
   {
+    "code": "vi",
+    "bcp47": "vi-VN",
+    "nativeName": "Tiếng Việt",
+    "englishName": "Vietnamese",
+    "dir": "ltr",
+    "version": "1.0.0"
+  },
+  {
     "code": "zh-Hans",
     "bcp47": "zh-CN",
     "nativeName": "简体中文",
