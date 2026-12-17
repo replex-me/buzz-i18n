@@ -1407,6 +1407,14 @@ const LOCALE_CATALOG = [
     "version": "1.0.0"
   },
   {
+    "code": "fi",
+    "bcp47": "fi-FI",
+    "nativeName": "Suomi",
+    "englishName": "Finnish",
+    "dir": "ltr",
+    "version": "1.0.0"
+  },
+  {
     "code": "fil",
     "bcp47": "fil-PH",
     "nativeName": "Filipino",
