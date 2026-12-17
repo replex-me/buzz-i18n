@@ -1447,6 +1447,14 @@ const LOCALE_CATALOG = [
     "version": "1.0.0"
   },
   {
+    "code": "tr",
+    "bcp47": "tr-TR",
+    "nativeName": "Türkçe",
+    "englishName": "Turkish",
+    "dir": "ltr",
+    "version": "1.0.0"
+  },
+  {
     "code": "uk",
     "bcp47": "uk-UA",
     "nativeName": "Українська",
