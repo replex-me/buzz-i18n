@@ -1367,6 +1367,14 @@ const LOCALE_CATALOG = [
     "version": "1.0.0"
   },
   {
+    "code": "da",
+    "bcp47": "da-DK",
+    "nativeName": "Dansk",
+    "englishName": "Danish",
+    "dir": "ltr",
+    "version": "1.0.0"
+  },
+  {
     "code": "de",
     "bcp47": "de-DE",
     "nativeName": "Deutsch",
