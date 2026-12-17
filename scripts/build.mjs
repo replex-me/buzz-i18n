@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// Zero-dependency builder: wraps each ESM module in an isolated IIFE scope and
-// encodes multi-language locale packs using a shared SOURCE_KEYS table so
-// 8+ full languages stay well under block/buzz-plugins SPEC.md's 3 MiB limit
-// with zero obfuscation (plain UTF-8, every line well under 5,000 chars).
+// Hybrid multi-language builder:
+// - Lists ALL locales in src/locales/*.json in LOCALE_CATALOG (unlimited languages!)
+// - Embeds INLINE_LOCALE_CODES (default: ["ko"]) for instant offline boot while
+//   keeping plugin.js comfortably under block/buzz-plugins SPEC.md's 3 MiB cap.
+// - All other locales load on-demand from declared raw.githubusercontent.com origin
+//   and cache locally in localStorage for instant offline use thereafter.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -13,6 +15,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = path.join(ROOT, "src");
 const LOCALES_DIR = path.join(SRC, "locales");
 const OUT_FILE = path.join(ROOT, "plugin.js");
+const INLINE_LOCALE_CODES = new Set(["ko"]);
 
 function wrapModule(code, exportedNames, importedBindings = "") {
   const stripped = code
@@ -47,23 +50,21 @@ function formatStringArray(arr) {
 }
 
 function build() {
-  const locales = loadLocales();
+  const allLocales = loadLocales();
+  const catalog = allLocales.map((l) => l.meta);
+  const inlineLocales = allLocales.filter((l) => INLINE_LOCALE_CODES.has(l.meta.code));
 
-  // Build deduplicated shared English source key table
   const keySet = new Set();
-  for (const loc of locales) {
-    for (const k of Object.keys(loc.exact)) {
-      keySet.add(k);
-    }
+  for (const loc of inlineLocales) {
+    for (const k of Object.keys(loc.exact)) keySet.add(k);
   }
   const sourceKeys = Array.from(keySet).sort((a, b) =>
     a.toLowerCase().localeCompare(b.toLowerCase()),
   );
 
-  // Encode each locale as { meta, ui, values, patterns } referencing sourceKeys by index
-  const encodedLocalesCode =
+  const encodedInlineCode =
     "[\n" +
-    locales
+    inlineLocales
       .map((loc) => {
         const values = sourceKeys.map((k) =>
           Object.prototype.hasOwnProperty.call(loc.exact, k) ? loc.exact[k] : null,
@@ -116,24 +117,24 @@ function build() {
     "",
     indexBlock,
     "",
+    `const LOCALE_CATALOG = ${JSON.stringify(catalog, null, 2)};`,
+    "",
     `const SOURCE_KEYS = ${formatStringArray(sourceKeys)};`,
     "",
-    `const ENCODED_LOCALES = ${encodedLocalesCode};`,
+    `const INLINE_LOCALES = ${encodedInlineCode};`,
     "",
-    "const { inject, apply } = createPlugin(ENCODED_LOCALES, SOURCE_KEYS);",
+    "const { inject, apply } = createPlugin(LOCALE_CATALOG, INLINE_LOCALES, SOURCE_KEYS);",
     "export { inject, apply };",
     "",
   ].join("\n");
 
   fs.writeFileSync(OUT_FILE, output, "utf8");
-
-  // Syntax-check generated ESM module immediately
   execFileSync(process.execPath, ["--check", OUT_FILE], { stdio: "inherit" });
 
   const bytes = Buffer.byteLength(output, "utf8");
   const mib = bytes / (1024 * 1024);
   console.log(
-    `Built plugin.js (${(bytes / 1024).toFixed(1)} KiB / ${mib.toFixed(2)} MiB, keys: ${sourceKeys.length}, locales: ${locales.map((l) => l.meta.code).join(", ")})`,
+    `Built plugin.js (${(bytes / 1024).toFixed(1)} KiB / ${mib.toFixed(2)} MiB, catalog: ${catalog.length} locale(s) [${catalog.map((c) => c.code).join(", ")}], inline: ${inlineLocales.map((l) => l.meta.code).join(", ")})`,
   );
   if (bytes >= 3 * 1024 * 1024) {
     throw new Error(`plugin.js exceeds SPEC.md 3 MiB limit (${bytes} bytes)`);

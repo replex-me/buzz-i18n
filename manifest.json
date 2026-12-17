@@ -3,9 +3,12 @@
   "name": "Buzz Languages",
   "apiVersion": 1,
   "minBuzzVersion": "1.0.0",
-  "description": "Multilingual UI localization for Buzz (starting with Korean, built on BCP 47 / Intl standards for global community languages).",
+  "description": "Worldwide multilingual UI localization for Buzz (BCP 47 / CLDR plurals / RTL, supporting all major global languages with on-demand offline caching).",
   "discovery": {
     "category": "productivity",
-    "tags": ["i18n", "localization", "language", "korean", "translation"]
+    "tags": ["i18n", "localization", "language", "multilingual", "translation"]
+  },
+  "host": {
+    "networkOrigins": ["https://raw.githubusercontent.com"]
   }
 }

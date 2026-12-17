@@ -233,7 +233,10 @@ test("Built plugin.js & manifest.json & buzz-listing.yaml pass full SPEC.md stat
   }
   assert.equal(manifest.apiVersion, 1);
   assert.match(manifest.id, /^[a-z][a-z0-9.-]{0,79}$/);
-  assert.equal(manifest.host, undefined, "tier: low requires no host permissions");
+  const declaredOrigins = new Set(manifest.host?.networkOrigins || []);
+  assert.equal(manifest.host?.files, undefined, "Must not request filesystem access");
+  assert.equal(manifest.host?.processes, undefined, "Must not request process execution");
+  assert.equal(manifest.host?.commands, undefined, "Must not request shell commands");
 
   const pluginJs = fs.readFileSync(path.join(ROOT, "plugin.js"), "utf8");
   const sizeBytes = Buffer.byteLength(pluginJs, "utf8");
@@ -241,7 +244,9 @@ test("Built plugin.js & manifest.json & buzz-listing.yaml pass full SPEC.md stat
   assert.doesNotMatch(pluginJs, /\beval\s*\(/, "No eval()");
   assert.doesNotMatch(pluginJs, /\bnew\s+Function\s*\(/, "No new Function()");
   assert.doesNotMatch(pluginJs, /\bset(?:Timeout|Interval)\s*\(\s*["'`]/, "No string setTimeout/setInterval");
-  assert.doesNotMatch(pluginJs, /https?:\/\//, "No undeclared external URLs");
+  for (const match of pluginJs.matchAll(/https?:\/\/[a-zA-Z0-9.-]+/g)) {
+    assert.ok(declaredOrigins.has(match[0]), `Undeclared URL origin in plugin.js: ${match[0]}`);
+  }
 
   for (const line of pluginJs.split("\n")) {
     assert.ok(line.length <= 5000, `Line exceeds 5000 chars (${line.length})`);

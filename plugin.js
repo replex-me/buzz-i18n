@@ -965,9 +965,13 @@ function createSettingsPanel(React, controller) {
           React.createElement(
             "div",
             { style: { opacity: 0.7, fontSize: "12px", marginTop: "2px" } },
-            activeMeta
-              ? fmt(ui.activeLabel, { name: activeMeta.nativeName, code: activeMeta.bcp47 })
-              : ui.activeOriginal,
+            state.loadingCode
+              ? `Downloading ${state.loadingCode}…`
+              : state.loadError
+                ? `Failed to load language pack (${state.loadError})`
+                : activeMeta
+                  ? fmt(ui.activeLabel, { name: activeMeta.nativeName, code: activeMeta.bcp47 })
+                  : ui.activeOriginal,
           ),
         ),
         React.createElement(
@@ -1036,10 +1040,16 @@ function createSettingsPanel(React, controller) {
 })();
 
 const { createPlugin } = ((compileLocalePack, createDomTranslator, resolveLocaleCode, createSettingsPanel) => {
-// Buzz API v1 plugin entry point with lazy locale compilation, multi-window sync, and clean disposal.
+// Buzz API v1 plugin entry point:
+// - Supports unlimited global languages via inline default + on-demand fetch from
+//   declared raw.githubusercontent.com origin with localStorage offline caching.
+// - Lazy compilation, multi-window storage sync, and clean disposal.
 
 
 const STORAGE_KEY = "replex.buzz-i18n.prefs.v1";
+const CACHE_KEY = "replex.buzz-i18n.pack-cache.v1";
+const REMOTE_BASE =
+  "https://raw.githubusercontent.com/replex-me/buzz-i18n/main/src/locales";
 
 function loadPrefs(availableCodes) {
   const validSelections = new Set(["auto", "en", ...availableCodes]);
@@ -1070,15 +1080,45 @@ function savePrefs(prefs) {
   } catch {}
 }
 
-function createPlugin(localePacks, sourceKeys = null) {
-  const rawPackMap = new Map();
-  const compiledCache = new Map();
-  for (const pack of localePacks) {
-    rawPackMap.set(pack.meta.code, pack);
-  }
-  const availableCodes = Array.from(rawPackMap.keys());
+function readCachedPack(code, expectedVersion) {
+  try {
+    const raw = globalThis.localStorage?.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      parsed.meta?.code === code &&
+      (!expectedVersion || parsed.meta?.version === expectedVersion) &&
+      parsed.exact
+    ) {
+      return parsed;
+    }
+  } catch {}
+  return null;
+}
 
-  function inflatePack(raw) {
+function writeCachedPack(pack) {
+  try {
+    // Cache only the single active remote pack to stay well within WKWebView 5 MiB quota
+    globalThis.localStorage?.setItem(CACHE_KEY, JSON.stringify(pack));
+  } catch {}
+}
+
+function createPlugin(localeCatalog, inlinePacks, sourceKeys = null) {
+  const catalogMap = new Map();
+  for (const meta of localeCatalog) {
+    catalogMap.set(meta.code, meta);
+  }
+  const availableCodes = Array.from(catalogMap.keys());
+
+  const inlineMap = new Map();
+  for (const pack of inlinePacks || []) {
+    inlineMap.set(pack.meta.code, pack);
+  }
+
+  const compiledCache = new Map();
+
+  function inflateInlinePack(raw) {
     if (raw.exact) return raw;
     const exact = {};
     if (Array.isArray(sourceKeys) && Array.isArray(raw.values)) {
@@ -1098,14 +1138,53 @@ function createPlugin(localePacks, sourceKeys = null) {
     };
   }
 
-  function getCompiledPack(code) {
+  function getCompiledSync(code) {
     if (!code || code === "en") return null;
-    if (!compiledCache.has(code)) {
-      const raw = rawPackMap.get(code);
-      if (!raw) return null;
-      compiledCache.set(code, compileLocalePack(inflatePack(raw)));
+    if (compiledCache.has(code)) return compiledCache.get(code);
+
+    const inlineRaw = inlineMap.get(code);
+    if (inlineRaw) {
+      const compiled = compileLocalePack(inflateInlinePack(inlineRaw));
+      compiledCache.set(code, compiled);
+      return compiled;
     }
-    return compiledCache.get(code);
+
+    const meta = catalogMap.get(code);
+    const cached = readCachedPack(code, meta?.version);
+    if (cached) {
+      const compiled = compileLocalePack(cached);
+      compiledCache.set(code, compiled);
+      return compiled;
+    }
+    return null;
+  }
+
+  async function fetchRemotePack(code, host) {
+    const url = `${REMOTE_BASE}/${encodeURIComponent(code)}.json`;
+    let bodyText = null;
+
+    if (typeof host?.request === "function") {
+      const res = await host.request({ url, method: "GET", timeoutMs: 25000 });
+      if (!res || res.status < 200 || res.status >= 300) {
+        throw new Error(`HTTP ${res?.status ?? "error"}`);
+      }
+      bodyText = res.body;
+    } else if (typeof globalThis.fetch === "function") {
+      const res = await globalThis.fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      bodyText = await res.text();
+    } else {
+      throw new Error("No HTTP client available");
+    }
+
+    const parsed = JSON.parse(bodyText);
+    if (!parsed?.meta?.code || !parsed?.exact) {
+      throw new Error("Invalid locale pack format");
+    }
+    writeCachedPack(parsed);
+    const compiled = compileLocalePack(parsed);
+    compiledCache.set(code, compiled);
+    return compiled;
   }
 
   const inject = ["react", "settingsCards"];
@@ -1120,35 +1199,84 @@ function createPlugin(localePacks, sourceKeys = null) {
     const translator = createDomTranslator(document);
     const listeners = new Set();
     let prefs = loadPrefs(availableCodes);
+    let loadingCode = null;
+    let loadError = null;
+    let activeCode = null;
+    let disposed = false;
+    let requestSeq = 0;
 
     const notifyListeners = () => {
       for (const fn of listeners) fn();
     };
 
-    const resolveActivePack = () => {
-      if (!prefs.enabled) return null;
+    const resolveTargetCode = () => {
+      if (!prefs.enabled) return "en";
       const navLangs =
         typeof navigator !== "undefined"
           ? navigator.languages || (navigator.language ? [navigator.language] : [])
           : [];
-      const code = resolveLocaleCode(prefs.selection, availableCodes, navLangs);
-      return getCompiledPack(code);
+      return resolveLocaleCode(prefs.selection, availableCodes, navLangs);
     };
 
     const sync = () => {
-      translator.setLocalePack(resolveActivePack());
+      const seq = ++requestSeq;
+      loadError = null;
+      const code = resolveTargetCode();
+
+      if (code === "en") {
+        loadingCode = null;
+        activeCode = "en";
+        translator.setLocalePack(null);
+        notifyListeners();
+        return;
+      }
+
+      const immediate = getCompiledSync(code);
+      if (immediate) {
+        loadingCode = null;
+        activeCode = code;
+        translator.setLocalePack(immediate);
+        notifyListeners();
+        return;
+      }
+
+      // Fetch remote language pack on demand and cache locally for offline use
+      loadingCode = code;
       notifyListeners();
+      fetchRemotePack(code, host)
+        .then((compiled) => {
+          if (disposed || seq !== requestSeq) return;
+          loadingCode = null;
+          loadError = null;
+          activeCode = code;
+          translator.setLocalePack(compiled);
+          notifyListeners();
+        })
+        .catch((err) => {
+          if (disposed || seq !== requestSeq) return;
+          loadingCode = null;
+          loadError = err?.message || "Download failed";
+          notifyListeners();
+        });
     };
 
     const controller = {
       getState: () => ({
         selection: prefs.selection,
         enabled: prefs.enabled,
+        loadingCode,
+        loadError,
         translatedCount: translator.getTranslatedCount(),
       }),
-      listLocales: () => localePacks.map((p) => p.meta),
-      getActiveMeta: () => resolveActivePack()?.meta || null,
-      getActiveUi: () => resolveActivePack()?.ui || null,
+      listLocales: () => localeCatalog,
+      getActiveMeta: () => {
+        if (!activeCode || activeCode === "en") return null;
+        return compiledCache.get(activeCode)?.meta || catalogMap.get(activeCode) || null;
+      },
+      getActiveUi: () => {
+        if (!activeCode || activeCode === "en") return null;
+        return compiledCache.get(activeCode)?.ui || null;
+      },
       subscribe: (fn) => {
         listeners.add(fn);
         return () => listeners.delete(fn);
@@ -1206,6 +1334,7 @@ function createPlugin(localePacks, sourceKeys = null) {
       });
 
       return () => {
+        disposed = true;
         document.removeEventListener("DOMContentLoaded", start);
         globalThis.removeEventListener?.("storage", onStorage);
         if (typeof unregisterCard === "function") unregisterCard();
@@ -1219,6 +1348,17 @@ function createPlugin(localePacks, sourceKeys = null) {
 }
   return { createPlugin };
 })(compileLocalePack, createDomTranslator, resolveLocaleCode, createSettingsPanel);
+
+const LOCALE_CATALOG = [
+  {
+    "code": "ko",
+    "bcp47": "ko-KR",
+    "nativeName": "한국어",
+    "englishName": "Korean",
+    "dir": "ltr",
+    "version": "0.3.2"
+  }
+];
 
 const SOURCE_KEYS = [
 "? Its URL will stop accepting deliveries.",
@@ -5134,11 +5274,13 @@ const SOURCE_KEYS = [
 "Review access for",
 "Review agents' plugin requests in their conversations.",
 "Review comment",
+"Review conversation activity that needs your attention.",
 "Review current configuration",
 "Review decision",
 "Review feedback sent to",
 "Review in Buzz",
 "Review pending forward",
+"Review reports and feedback, investigate issues, and take action.",
 "Review this workflow configuration.",
 "Review update",
 "Reviewing in Buzz…",
@@ -6913,9 +7055,9 @@ const SOURCE_KEYS = [
 "Zoom out"
 ];
 
-const ENCODED_LOCALES = [
+const INLINE_LOCALES = [
 {
-"meta": {"code":"ko","bcp47":"ko-KR","nativeName":"한국어","englishName":"Korean","dir":"ltr","version":"0.3.1"},
+"meta": {"code":"ko","bcp47":"ko-KR","nativeName":"한국어","englishName":"Korean","dir":"ltr","version":"0.3.2"},
 "ui": {
   "heading": "Buzz Languages (다국어)",
   "subtitle": "Buzz 앱 UI만 실시간으로 번역하며, 채팅 메시지 본문·사용자명·채널명·코드는 절대 변경하지 않습니다.",
@@ -8515,7 +8657,7 @@ const ENCODED_LOCALES = [
 "세부 정보를 사용할 수 없음",
 "허들에서 에이전트가 말할 때 사용할 음성을 결정합니다(Codex 전용).",
 "개발자",
-"개발자 도구 및 통합",
+"개발자 도구 및 연동",
 "기기 전체 변수",
 "기기",
 "멤버들이 이 커뮤니티와 공유 중인 기기입니다.",
@@ -10238,7 +10380,7 @@ const ENCODED_LOCALES = [
 "PDF 파일",
 "대기 중",
 "구성원",
-"사람 및 커뮤니티",
+"구성원 및 커뮤니티",
 "여기에 추가된 사람은 이 허들과 스레드에 참여할 수 있습니다. 원래 채팅은 비공개로 유지됩니다.",
 "사람 및 채널",
 "이 DM에는 사람을 추가할 수 없습니다.",
@@ -10850,11 +10992,13 @@ const ENCODED_LOCALES = [
 "다음의 접근 권한 검토:",
 "에이전트의 대화에서 플러그인 요청을 검토합니다.",
 "리뷰 댓글",
+"확인이 필요한 대화 활동을 검토합니다.",
 "현재 구성 검토",
 "리뷰 결정",
 "수신된 피드백 검토:",
 "Buzz에서 검토",
 "대기 중인 전달 검토",
+"신고와 피드백을 검토하고, 문제를 조사해 조치를 취합니다.",
 "이 워크플로우 구성을 검토하세요.",
 "업데이트 검토",
 "Buzz에서 검토 중…",
@@ -13029,5 +13173,5 @@ const ENCODED_LOCALES = [
 }
 ];
 
-const { inject, apply } = createPlugin(ENCODED_LOCALES, SOURCE_KEYS);
+const { inject, apply } = createPlugin(LOCALE_CATALOG, INLINE_LOCALES, SOURCE_KEYS);
 export { inject, apply };

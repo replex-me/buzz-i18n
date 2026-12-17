@@ -1,4 +1,7 @@
-// Buzz API v1 plugin entry point with lazy locale compilation, multi-window sync, and clean disposal.
+// Buzz API v1 plugin entry point:
+// - Supports unlimited global languages via inline default + on-demand fetch from
+//   declared raw.githubusercontent.com origin with localStorage offline caching.
+// - Lazy compilation, multi-window storage sync, and clean disposal.
 import {
   compileLocalePack,
   createDomTranslator,
@@ -7,6 +10,9 @@ import {
 import { createSettingsPanel } from "./settings-panel.mjs";
 
 const STORAGE_KEY = "replex.buzz-i18n.prefs.v1";
+const CACHE_KEY = "replex.buzz-i18n.pack-cache.v1";
+const REMOTE_BASE =
+  "https://raw.githubusercontent.com/replex-me/buzz-i18n/main/src/locales";
 
 function loadPrefs(availableCodes) {
   const validSelections = new Set(["auto", "en", ...availableCodes]);
@@ -37,15 +43,45 @@ function savePrefs(prefs) {
   } catch {}
 }
 
-export function createPlugin(localePacks, sourceKeys = null) {
-  const rawPackMap = new Map();
-  const compiledCache = new Map();
-  for (const pack of localePacks) {
-    rawPackMap.set(pack.meta.code, pack);
-  }
-  const availableCodes = Array.from(rawPackMap.keys());
+function readCachedPack(code, expectedVersion) {
+  try {
+    const raw = globalThis.localStorage?.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      parsed.meta?.code === code &&
+      (!expectedVersion || parsed.meta?.version === expectedVersion) &&
+      parsed.exact
+    ) {
+      return parsed;
+    }
+  } catch {}
+  return null;
+}
 
-  function inflatePack(raw) {
+function writeCachedPack(pack) {
+  try {
+    // Cache only the single active remote pack to stay well within WKWebView 5 MiB quota
+    globalThis.localStorage?.setItem(CACHE_KEY, JSON.stringify(pack));
+  } catch {}
+}
+
+export function createPlugin(localeCatalog, inlinePacks, sourceKeys = null) {
+  const catalogMap = new Map();
+  for (const meta of localeCatalog) {
+    catalogMap.set(meta.code, meta);
+  }
+  const availableCodes = Array.from(catalogMap.keys());
+
+  const inlineMap = new Map();
+  for (const pack of inlinePacks || []) {
+    inlineMap.set(pack.meta.code, pack);
+  }
+
+  const compiledCache = new Map();
+
+  function inflateInlinePack(raw) {
     if (raw.exact) return raw;
     const exact = {};
     if (Array.isArray(sourceKeys) && Array.isArray(raw.values)) {
@@ -65,14 +101,53 @@ export function createPlugin(localePacks, sourceKeys = null) {
     };
   }
 
-  function getCompiledPack(code) {
+  function getCompiledSync(code) {
     if (!code || code === "en") return null;
-    if (!compiledCache.has(code)) {
-      const raw = rawPackMap.get(code);
-      if (!raw) return null;
-      compiledCache.set(code, compileLocalePack(inflatePack(raw)));
+    if (compiledCache.has(code)) return compiledCache.get(code);
+
+    const inlineRaw = inlineMap.get(code);
+    if (inlineRaw) {
+      const compiled = compileLocalePack(inflateInlinePack(inlineRaw));
+      compiledCache.set(code, compiled);
+      return compiled;
     }
-    return compiledCache.get(code);
+
+    const meta = catalogMap.get(code);
+    const cached = readCachedPack(code, meta?.version);
+    if (cached) {
+      const compiled = compileLocalePack(cached);
+      compiledCache.set(code, compiled);
+      return compiled;
+    }
+    return null;
+  }
+
+  async function fetchRemotePack(code, host) {
+    const url = `${REMOTE_BASE}/${encodeURIComponent(code)}.json`;
+    let bodyText = null;
+
+    if (typeof host?.request === "function") {
+      const res = await host.request({ url, method: "GET", timeoutMs: 25000 });
+      if (!res || res.status < 200 || res.status >= 300) {
+        throw new Error(`HTTP ${res?.status ?? "error"}`);
+      }
+      bodyText = res.body;
+    } else if (typeof globalThis.fetch === "function") {
+      const res = await globalThis.fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      bodyText = await res.text();
+    } else {
+      throw new Error("No HTTP client available");
+    }
+
+    const parsed = JSON.parse(bodyText);
+    if (!parsed?.meta?.code || !parsed?.exact) {
+      throw new Error("Invalid locale pack format");
+    }
+    writeCachedPack(parsed);
+    const compiled = compileLocalePack(parsed);
+    compiledCache.set(code, compiled);
+    return compiled;
   }
 
   const inject = ["react", "settingsCards"];
@@ -87,35 +162,84 @@ export function createPlugin(localePacks, sourceKeys = null) {
     const translator = createDomTranslator(document);
     const listeners = new Set();
     let prefs = loadPrefs(availableCodes);
+    let loadingCode = null;
+    let loadError = null;
+    let activeCode = null;
+    let disposed = false;
+    let requestSeq = 0;
 
     const notifyListeners = () => {
       for (const fn of listeners) fn();
     };
 
-    const resolveActivePack = () => {
-      if (!prefs.enabled) return null;
+    const resolveTargetCode = () => {
+      if (!prefs.enabled) return "en";
       const navLangs =
         typeof navigator !== "undefined"
           ? navigator.languages || (navigator.language ? [navigator.language] : [])
           : [];
-      const code = resolveLocaleCode(prefs.selection, availableCodes, navLangs);
-      return getCompiledPack(code);
+      return resolveLocaleCode(prefs.selection, availableCodes, navLangs);
     };
 
     const sync = () => {
-      translator.setLocalePack(resolveActivePack());
+      const seq = ++requestSeq;
+      loadError = null;
+      const code = resolveTargetCode();
+
+      if (code === "en") {
+        loadingCode = null;
+        activeCode = "en";
+        translator.setLocalePack(null);
+        notifyListeners();
+        return;
+      }
+
+      const immediate = getCompiledSync(code);
+      if (immediate) {
+        loadingCode = null;
+        activeCode = code;
+        translator.setLocalePack(immediate);
+        notifyListeners();
+        return;
+      }
+
+      // Fetch remote language pack on demand and cache locally for offline use
+      loadingCode = code;
       notifyListeners();
+      fetchRemotePack(code, host)
+        .then((compiled) => {
+          if (disposed || seq !== requestSeq) return;
+          loadingCode = null;
+          loadError = null;
+          activeCode = code;
+          translator.setLocalePack(compiled);
+          notifyListeners();
+        })
+        .catch((err) => {
+          if (disposed || seq !== requestSeq) return;
+          loadingCode = null;
+          loadError = err?.message || "Download failed";
+          notifyListeners();
+        });
     };
 
     const controller = {
       getState: () => ({
         selection: prefs.selection,
         enabled: prefs.enabled,
+        loadingCode,
+        loadError,
         translatedCount: translator.getTranslatedCount(),
       }),
-      listLocales: () => localePacks.map((p) => p.meta),
-      getActiveMeta: () => resolveActivePack()?.meta || null,
-      getActiveUi: () => resolveActivePack()?.ui || null,
+      listLocales: () => localeCatalog,
+      getActiveMeta: () => {
+        if (!activeCode || activeCode === "en") return null;
+        return compiledCache.get(activeCode)?.meta || catalogMap.get(activeCode) || null;
+      },
+      getActiveUi: () => {
+        if (!activeCode || activeCode === "en") return null;
+        return compiledCache.get(activeCode)?.ui || null;
+      },
       subscribe: (fn) => {
         listeners.add(fn);
         return () => listeners.delete(fn);
@@ -173,6 +297,7 @@ export function createPlugin(localePacks, sourceKeys = null) {
       });
 
       return () => {
+        disposed = true;
         document.removeEventListener("DOMContentLoaded", start);
         globalThis.removeEventListener?.("storage", onStorage);
         if (typeof unregisterCard === "function") unregisterCard();

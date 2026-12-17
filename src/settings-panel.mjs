@@ -128,9 +128,13 @@ export function createSettingsPanel(React, controller) {
           React.createElement(
             "div",
             { style: { opacity: 0.7, fontSize: "12px", marginTop: "2px" } },
-            activeMeta
-              ? fmt(ui.activeLabel, { name: activeMeta.nativeName, code: activeMeta.bcp47 })
-              : ui.activeOriginal,
+            state.loadingCode
+              ? `Downloading ${state.loadingCode}…`
+              : state.loadError
+                ? `Failed to load language pack (${state.loadError})`
+                : activeMeta
+                  ? fmt(ui.activeLabel, { name: activeMeta.nativeName, code: activeMeta.bcp47 })
+                  : ui.activeOriginal,
           ),
         ),
         React.createElement(
