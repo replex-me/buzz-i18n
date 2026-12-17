@@ -1365,6 +1365,14 @@ const LOCALE_CATALOG = [
     "englishName": "Korean",
     "dir": "ltr",
     "version": "0.4.0"
+  },
+  {
+    "code": "zh-Hans",
+    "bcp47": "zh-CN",
+    "nativeName": "简体中文",
+    "englishName": "Simplified Chinese",
+    "dir": "ltr",
+    "version": "1.0.0"
   }
 ];
 
