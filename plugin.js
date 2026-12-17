@@ -1543,6 +1543,14 @@ const LOCALE_CATALOG = [
     "version": "1.0.0"
   },
   {
+    "code": "ro",
+    "bcp47": "ro-RO",
+    "nativeName": "Română",
+    "englishName": "Romanian",
+    "dir": "ltr",
+    "version": "1.0.0"
+  },
+  {
     "code": "ru",
     "bcp47": "ru-RU",
     "nativeName": "Русский",
