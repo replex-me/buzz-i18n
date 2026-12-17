@@ -1359,6 +1359,14 @@ const LOCALE_CATALOG = [
     "version": "1.0.0"
   },
   {
+    "code": "bn",
+    "bcp47": "bn-BD",
+    "nativeName": "বাংলা",
+    "englishName": "Bengali",
+    "dir": "ltr",
+    "version": "1.0.0"
+  },
+  {
     "code": "de",
     "bcp47": "de-DE",
     "nativeName": "Deutsch",
