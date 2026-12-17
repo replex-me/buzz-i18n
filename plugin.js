@@ -1383,6 +1383,14 @@ const LOCALE_CATALOG = [
     "version": "1.0.0"
   },
   {
+    "code": "it",
+    "bcp47": "it-IT",
+    "nativeName": "Italiano",
+    "englishName": "Italian",
+    "dir": "ltr",
+    "version": "1.0.0"
+  },
+  {
     "code": "ja",
     "bcp47": "ja-JP",
     "nativeName": "日本語",
