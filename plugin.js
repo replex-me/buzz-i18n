@@ -1415,6 +1415,14 @@ const LOCALE_CATALOG = [
     "version": "0.4.0"
   },
   {
+    "code": "ms",
+    "bcp47": "ms-MY",
+    "nativeName": "Bahasa Melayu",
+    "englishName": "Malay",
+    "dir": "ltr",
+    "version": "1.0.0"
+  },
+  {
     "code": "nl",
     "bcp47": "nl-NL",
     "nativeName": "Nederlands",
