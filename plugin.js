@@ -1519,6 +1519,14 @@ const LOCALE_CATALOG = [
     "version": "1.0.0"
   },
   {
+    "code": "ur",
+    "bcp47": "ur-PK",
+    "nativeName": "اردو",
+    "englishName": "Urdu",
+    "dir": "rtl",
+    "version": "1.0.0"
+  },
+  {
     "code": "vi",
     "bcp47": "vi-VN",
     "nativeName": "Tiếng Việt",
