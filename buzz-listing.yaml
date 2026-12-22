@@ -1,8 +1,21 @@
-tagline: Use Buzz in your language with instant, reversible UI localization.
+tagline: Use Buzz in 38 languages with instant, reversible UI localization (BCP 47, CLDR, RTL).
 category: productivity
 tags:
   - i18n
   - localization
   - language
-  - korean
+  - multilingual
   - translation
+  - rtl
+  - korean
+  - global
+setup:
+  - title: Install Buzz Languages
+    detail: Click Install in the Community Marketplace, or add https://github.com/replex-me/buzz-i18n under Settings → Plugins → Manage plugins → Add from Git.
+  - title: Choose your display language
+    detail: Open Settings → Buzz → Language → Display language and pick any of the 38 supported languages, or leave Auto-detect enabled.
+  - title: Reversible anytime
+    detail: Switch back to English or disable the plugin to restore the original interface immediately without touching messages, code blocks, or channel names.
+links:
+  docs: https://github.com/replex-me/buzz-i18n/issues/1
+  support: https://github.com/replex-me/buzz-i18n/issues

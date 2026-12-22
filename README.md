@@ -24,6 +24,13 @@ Worldwide multilingual UI localization plugin for [Buzz Desktop](https://github.
 | **Central & Eastern Europe** | Русский (`ru-RU`), Українська (`uk-UA`), Polski (`pl-PL`), Türkçe (`tr-TR`), Čeština (`cs-CZ`), Magyar (`hu-HU`), Română (`ro-RO`), Ελληνικά (`el-GR`) |
 
 ## Install in Buzz Desktop
+
+### Option 1: Community Marketplace (Recommended)
+1. Open **Settings** (`⌘,`) → **Plugins** → **Community Marketplace**
+2. Search for **Buzz Languages** and click **Install**
+3. Choose any language under **Settings → Buzz → Language** (or leave on **Auto-detect**)
+
+### Option 2: Install from Git
 1. Open **Settings** (`⌘,`) → **Plugins** → **Manage plugins**
 2. Click **Add** → **Add from Git**
 3. Enter `https://github.com/replex-me/buzz-i18n` → **Find plugins** → **Install plugin**
